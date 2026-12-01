@@ -137,7 +137,7 @@ init() {
     if [ -z "$CN" ]; then
         GITHUB_URL="github.com"
     else
-        GITHUB_URL="gitee.com"
+        GITHUB_URL="atomgit.com"
     fi
 }
 
@@ -147,8 +147,8 @@ install() {
     if [ -z "$CN" ]; then
         NZ_AGENT_URL="https://${GITHUB_URL}/nezhahq/agent/releases/latest/download/nezha-agent_${os}_${os_arch}.zip"
     else
-        _version=$(curl -m 10 -sL "https://gitee.com/api/v5/repos/naibahq/agent/releases/latest" | awk -F '"' '{for(i=1;i<=NF;i++){if($i=="tag_name"){print $(i+2)}}}')
-        NZ_AGENT_URL="https://${GITHUB_URL}/naibahq/agent/releases/download/${_version}/nezha-agent_${os}_${os_arch}.zip"
+        _version=$(curl -m 10 -sL "https://api.atomgit.com/api/v5/repos/naiba/nezha-agent/releases/latest" | awk -F '"' '{for(i=1;i<=NF;i++){if($i=="tag_name"){print $(i+2)}}}')
+        NZ_AGENT_URL="https://${GITHUB_URL}/naiba/nezha-agent/releases/download/${_version}/nezha-agent_${os}_${os_arch}.zip"
     fi
 
     if command -v wget >/dev/null 2>&1; then

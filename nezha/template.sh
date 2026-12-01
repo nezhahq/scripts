@@ -228,7 +228,7 @@ init() {
     fi
 
     if [ -n "$CUSTOM_MIRROR" ]; then
-        GITHUB_RAW_URL="gitee.com/naibahq/scripts/raw/main"
+        GITHUB_RAW_URL="api.atomgit.com/api/v5/repos/naiba/nezha-scripts/raw"
         GITHUB_URL=$CUSTOM_MIRROR
         Docker_IMG="registry.cn-shanghai.aliyuncs.com\/naibahq\/nezha-dashboard"
     else
@@ -237,8 +237,10 @@ init() {
             GITHUB_URL="github.com"
             Docker_IMG="ghcr.io\/nezhahq\/nezha"
         else
-            GITHUB_RAW_URL="gitee.com/naibahq/scripts/raw/main"
-            GITHUB_URL="gitee.com"
+            # AtomGit's raw web URLs refuse to serve .sh files; its API serves
+            # every file of the default branch (main) at raw/<path>.
+            GITHUB_RAW_URL="api.atomgit.com/api/v5/repos/naiba/nezha-scripts/raw"
+            GITHUB_URL="atomgit.com"
             Docker_IMG="registry.cn-shanghai.aliyuncs.com\/naibahq\/nezha-dashboard"
         fi
     fi
@@ -470,7 +472,7 @@ restart_and_update_standalone() {
         _version=$(curl -m 10 -sL "https://gcore.jsdelivr.net/gh/nezhahq/nezha/" | grep "option\.value" | awk -F "'" '{print $2}' | sed 's/nezhahq\/nezha@/v/g')
     fi
     if [ -z "$_version" ]; then
-        _version=$(curl -m 10 -sL "https://gitee.com/api/v5/repos/naibahq/nezha/releases/latest" | awk -F '"' '{for(i=1;i<=NF;i++){if($i=="tag_name"){print $(i+2)}}}')
+        _version=$(curl -m 10 -sL "https://api.atomgit.com/api/v5/repos/naiba/nezha-dashboard/releases/latest" | awk -F '"' '{for(i=1;i<=NF;i++){if($i=="tag_name"){print $(i+2)}}}')
     fi
 
     if [ -z "$_version" ]; then
@@ -490,7 +492,7 @@ restart_and_update_standalone() {
     if [ -z "$CN" ]; then
         NZ_DASHBOARD_URL="https://${GITHUB_URL}/nezhahq/nezha/releases/download/${_version}/dashboard-linux-${os_arch}.zip"
     else
-        NZ_DASHBOARD_URL="https://${GITHUB_URL}/naibahq/nezha/releases/download/${_version}/dashboard-linux-${os_arch}.zip"
+        NZ_DASHBOARD_URL="https://${GITHUB_URL}/naiba/nezha-dashboard/releases/download/${_version}/dashboard-linux-${os_arch}.zip"
     fi
 
     sudo wget -qO $NZ_DASHBOARD_PATH/app.zip "$NZ_DASHBOARD_URL" >/dev/null 2>&1 && sudo unzip -qq -o $NZ_DASHBOARD_PATH/app.zip -d $NZ_DASHBOARD_PATH && sudo mv $NZ_DASHBOARD_PATH/dashboard-linux-$os_arch $NZ_DASHBOARD_PATH/app && sudo rm $NZ_DASHBOARD_PATH/app.zip
