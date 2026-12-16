@@ -4,12 +4,18 @@ on:
   push:
     branches: [main, v0]
 
+permissions:
+  contents: read
+
 jobs:
   sync-code-to-atomgit:
     runs-on: ubuntu-latest
+    # ATOMGIT_SSH_KEY 放在 release 环境里，环境只允许 main、v0 分支使用：
+    # 有写权限的协作者推其他分支、改工作流也读不到这把推送镜像仓库的私钥。
+    environment: release
     steps:
-      - uses: actions/checkout@v7
-      - uses: adambirds/sync-github-to-gitlab-action@v1.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: adambirds/sync-github-to-gitlab-action@654ee4b668b2746fe8367c7c3c254b6575ee1bab # v1.1.0
         with:
           destination_repository: git@atomgit.com:naiba/nezha-scripts.git
           destination_branch_name: ${{ github.ref_name }}
