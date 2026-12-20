@@ -17,12 +17,6 @@ else {
     $file = "nezha-agent_windows_386.zip"
 }
 $agentreleases = "https://api.github.com/repos/$agentrepo/releases"
-#重复运行自动更新
-if (Test-Path "C:\nezha\nezha-agent.exe") {
-    Write-Host "Nezha monitoring already exists, delete and reinstall" -BackgroundColor DarkGreen -ForegroundColor White
-    C:\nezha\nezha-agent.exe service uninstall
-    Remove-Item "C:\nezha" -Recurse
-}
 #TLS/SSL
 Write-Host "Determining latest nezha release" -BackgroundColor DarkGreen -ForegroundColor White
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -70,16 +64,45 @@ $download = "https://atomgit.com/naiba/nezha-agent/releases/download/$agenttag/$
 Write-Host "Location:CN,use mirror address" -BackgroundColor DarkRed -ForegroundColor Green
 }
 echo $download
-Invoke-WebRequest $download -OutFile "C:\nezha.zip"
-#解压
-Expand-Archive "C:\nezha.zip" -DestinationPath "C:\temp" -Force
-if (!(Test-Path "C:\nezha")) { New-Item -Path "C:\nezha" -type directory }
-#整理文件
-Move-Item -Path "C:\temp\nezha-agent.exe" -Destination "C:\nezha\nezha-agent.exe"
-#清理垃圾
-Remove-Item "C:\nezha.zip"
-Remove-Item "C:\temp" -Recurse
-#安装部分
-C:\nezha\nezha-agent.exe service install
-#enjoy
+# Only clean up a directory that this invocation created successfully.
+$workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("nezha-agent-" + [guid]::NewGuid().ToString("N"))
+New-Item -Path $workDir -ItemType Directory -ErrorAction Stop | Out-Null
+try {
+    $archive = Join-Path $workDir "nezha.zip"
+    $extracted = Join-Path $workDir "extracted"
+    Invoke-WebRequest $download -OutFile $archive -UseBasicParsing -ErrorAction Stop
+    Expand-Archive -LiteralPath $archive -DestinationPath $extracted -ErrorAction Stop
+    $binary = Get-Item -LiteralPath (Join-Path $extracted "nezha-agent.exe") -ErrorAction Stop
+    if ($binary.PSIsContainer -or $binary.Length -eq 0) {
+        throw "Invalid Nezha Agent executable"
+    }
+
+    $installDir = "C:\nezha"
+    $agentPath = Join-Path $installDir "nezha-agent.exe"
+    $installLock = New-Object System.Threading.Mutex($false, "Global\NezhaAgentInstall")
+    try {
+        try {
+            $acquired = $installLock.WaitOne(0)
+        } catch [System.Threading.AbandonedMutexException] {
+            $acquired = $true
+        }
+        if (!$acquired) { throw "Another Nezha Agent installation is running" }
+        try {
+            if (Test-Path -LiteralPath $agentPath -PathType Leaf) {
+                & $agentPath service uninstall
+                if ($LASTEXITCODE -ne 0) { throw "Failed to uninstall Nezha Agent service" }
+            }
+            New-Item -Path $installDir -ItemType Directory -Force -ErrorAction Stop | Out-Null
+            Copy-Item -LiteralPath $binary.FullName -Destination $agentPath -Force -ErrorAction Stop
+            & $agentPath service install
+            if ($LASTEXITCODE -ne 0) { throw "Failed to install Nezha Agent service" }
+        } finally {
+            $installLock.ReleaseMutex()
+        }
+    } finally {
+        $installLock.Dispose()
+    }
+} finally {
+    Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction Stop
+}
 Write-Host "Enjoy It!" -BackgroundColor DarkGreen -ForegroundColor Red
